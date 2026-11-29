@@ -37,14 +37,35 @@ jobs:
 
       - run: uv sync
 
-      - name: pytest manifests (no silent Lua skips)
+      # The root suite's plugin import probe borrows each plugin's own .venv and
+      # falls back to this interpreter when one is missing, skipping the plugin
+      # if a third-party module is then absent. Provision every plugin venv so
+      # this job imports all of them, and gate on any `.venv`-shaped skip left.
+      - name: Provision plugin venvs
+        run: |
+          set -eu
+          for p in ChatRecorder CustomUIThrottle LightFinder miniworld-mcp mwrc-mcp; do
+            echo "::group::uv sync $p"
+            (cd "$p" && uv sync)
+            echo "::endgroup::"
+          done
+
+      - name: pytest manifests (no silent skips)
         run: |
           set -o pipefail
-          uv run pytest -q -rs tests/test_manifests.py | tee pytest.log
+          status=0
+          if ! uv run pytest -q -rs tests/test_manifests.py | tee pytest.log; then
+            status=1
+          fi
           if grep -qE 'luajit is required|luac5\.1 .* is required|luajit is not installed|luac5\.1 not on PATH' pytest.log; then
             echo "::error::Lua toolchain missing, so Lua-backed tests were skipped - install luajit/lua5.1"
-            exit 1
+            status=1
           fi
+          if grep -qE 'no \.venv' pytest.log; then
+            echo "::error::a plugin import probe skipped for want of its .venv - provision every plugin venv in this job"
+            status=1
+          fi
+          exit $status
 
   plugins:
     runs-on: ubuntu-latest
