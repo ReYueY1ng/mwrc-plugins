@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mwrc-chatrecorder"
+version = "1.0.0"
+description = "ChatRecorder — record Mini World chat to per-user SQLite databases"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "mwrc-console>=2.0",
+    "loguru",
+]
+
+[project.optional-dependencies]
+gui = ["flet>=0.86"]
+tui = ["textual>=4.0"]
+
+[project.scripts]
+chatrecorder = "chatrecorder.cli:main"
+
+[dependency-groups]
+# The suite imports flet and textual, so dev carries the extras; `uv sync --no-dev` is the install without them.
+dev = ["pytest", "pytest-asyncio", "ruff", "mwrc-chatrecorder[gui,tui]"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["chatrecorder"]
+
+[tool.uv.sources]
+mwrc-console = { path = "../mwrc", editable = true }
+# CI / post-public alternative:
+# mwrc-console = { git = "https://github.com/ReYueY1ng/mwrc", rev = "<sha>" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
