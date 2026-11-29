@@ -1,0 +1,23 @@
+[project]
+name = "mwrc-plugins"
+version = "0.1.0"
+description = "Plugin collection for the mwrc core"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["mwrc-console"]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "ruff"]
+
+[tool.uv.sources]
+mwrc-console = { path = "./mwrc", editable = true }
+# CI / post-public alternative:
+# mwrc-console = { git = "https://github.com/ReYueY1ng/mwrc", rev = "<sha>" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF"]

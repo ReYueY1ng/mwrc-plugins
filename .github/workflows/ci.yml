@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  PLUGINS: '[]'
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ReYueY1ng/mwrc
+          path: mwrc
+          token: ${{ secrets.MWRC_CORE_TOKEN }}
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+        working-directory: mwrc
+      - run: uv run pytest -q
+        working-directory: mwrc
+
+  plugins:
+    needs: core
+    runs-on: ubuntu-latest
+    if: ${{ fromJSON(env.PLUGINS)[0] != null }}
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(env.PLUGINS) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ReYueY1ng/mwrc
+          path: mwrc
+          token: ${{ secrets.MWRC_CORE_TOKEN }}
+      - uses: astral-sh/setup-uv@v5
+      - run: cd ${{ matrix.plugin }} && uv sync && uv run pytest -q
