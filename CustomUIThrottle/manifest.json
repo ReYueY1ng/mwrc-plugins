@@ -1,0 +1,11 @@
+{
+  "name": "CustomUIThrottle",
+  "type": "both",
+  "description": "客机 CustomUI 消息节流: 对 SSTASKID.CUSTOMUI_* (SETTEXT/SETTEXTURE/SETELEMENTPOSITION 等) 做去重 + 限频, 缓解主机高频批量下发导致的 UI 卡顿; 定期上报统计 (type=customui_stats)",
+  "version": "1.0.0",
+  "author": "yuey1ng",
+  "dependencies": [],
+  "enabled": false,
+  "min_mwrc_version": "2.0.0",
+  "entry": "plugin.py"
+}

@@ -1,0 +1,10 @@
+{
+  "name": "NoMultiHotFixLoad",
+  "type": "client",
+  "description": "Patch LoginManager:LoadLocalFiles",
+  "version": "1.0.0",
+  "author": "",
+  "dependencies": [],
+  "enabled": false,
+  "min_mwrc_version": ""
+}

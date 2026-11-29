@@ -1,0 +1,10 @@
+local test = {}
+
+function test:OnEnable()
+    threadpool.env.ugcenv.Chat:SendSystemMsg('aaa')
+end
+
+function test:OnDisable()
+    threadpool.env.sendprint('disabled')
+end
+return test

@@ -1,0 +1,10 @@
+{
+  "name": "UIScale",
+  "type": "client",
+  "description": "Toggle high-DPI UI scaling for Mini World",
+  "version": "1.0.0",
+  "author": "yuey1ng",
+  "dependencies": [],
+  "enabled": true,
+  "min_mwrc_version": ""
+}

@@ -1,0 +1,55 @@
+local hookconn = {}
+
+function hookconn:hookpush(o_push)
+local function hookpush(s, packdata)
+    local r, data = pcall(s.decode, s, packdata)
+    if r then
+        local rr, str = pcall(threadpool.env.dumptable, data)
+        if rr then        
+            pcall(MWRCWebSocket.sendPrintWithTag, MWRCWebSocket, 'HookPush', str, 'info')
+        end
+    end
+    return o_push(s, packdata)
+end
+return hookpush
+end
+
+function hookconn:hooksend(o_send)
+local function hooksend(s, data)
+    local rr, str = pcall(threadpool.env.dumptable, data)
+    if rr then        
+        pcall(MWRCWebSocket.sendPrintWithTag, MWRCWebSocket, 'HookSend', str, 'info')
+    end
+    return o_send(s, data)
+end
+return hooksend
+
+end
+
+function hookconn:OnEnable()
+    self.cconn = container.conn.push
+    container.conn.push = self:hookpush(self.cconn)
+    self.wconn = class.WebSocketConnection.template.push
+    class.WebSocketConnection.template.push = self:hookpush(self.wconn)
+    self.csend = container.conn.send
+    self.wsend = class.WebSocketConnection.template.send
+    container.conn.send = self:hooksend(self.csend)
+    class.WebSocketConnection.template.send = self:hooksend(self.wsend)
+    self.csendnow = container.conn.sendnow
+    self.wsendnow = class.WebSocketConnection.template.sendnow
+    container.conn.sendnow = self:hooksend(self.csendnow)
+    class.WebSocketConnection.template.sendnow = self:hooksend(self.wsendnow)
+    MWRCWebSocket:sendPrint('Hook WebSocketConnection')
+end
+
+function hookconn:OnDisable()
+    container.conn.push = self.cconn
+    class.WebSocketConnection.template.push = self.wconn
+    container.conn.send = self.csend
+    class.WebSocketConnection.template.send = self.wsend
+    container.conn.sendnow = self.csendnow
+    class.WebSocketConnection.template.sendnow = self.wsendnow
+    MWRCWebSocket:sendPrint('Unhook WebSocketConnection')
+end
+
+return hookconn

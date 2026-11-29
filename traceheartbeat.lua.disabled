@@ -1,0 +1,30 @@
+local tracehb = {}
+
+function tracehb:OnEnable()
+    self.cconn = container.conn
+    
+    -- Hook the heartbeat function to log the raw result
+    self.orig_hb = self.cconn.heartbeat
+    local orig = self.orig_hb
+    local me = self
+    
+    self.cconn.heartbeat = function(self_conn)
+        local ret = orig(self_conn)
+        local sign = self_conn.sign
+        local token = self_conn.token
+        MWRCWebSocket:sendPrintWithTag("traceHB", 
+            string.format("heartbeat result: sign=%s, token=%s", 
+                tostring(sign), tostring(token)))
+        return ret
+    end
+    
+    MWRCWebSocket:sendPrintWithTag("traceHB", "Hooked heartbeat")
+end
+
+function tracehb:OnDisable()
+    if self.cconn and self.orig_hb then
+        self.cconn.heartbeat = self.orig_hb
+    end
+end
+
+return tracehb

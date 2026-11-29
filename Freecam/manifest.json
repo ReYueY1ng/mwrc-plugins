@@ -1,0 +1,10 @@
+{
+  "name": "Freecam",
+  "type": "client",
+  "description": "Force enable free camera.",
+  "version": "1.0.0",
+  "author": "YueY1ng",
+  "dependencies": [],
+  "enabled": false,
+  "min_mwrc_version": ""
+}
