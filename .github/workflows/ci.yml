@@ -4,40 +4,115 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
 
 env:
-  PLUGINS: '[]'
+  # Every pyproject in this repo resolves mwrc-console from a sibling `mwrc/`
+  # checkout: `./mwrc` at the root, `../mwrc` from a plugin directory. The core
+  # checkout below lands at $GITHUB_WORKSPACE/mwrc, which satisfies both depths.
+  CORE_REPO: ReYueY1ng/mwrc
 
 jobs:
-  core:
+  manifests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
         with:
-          repository: ReYueY1ng/mwrc
+          repository: ${{ env.CORE_REPO }}
           path: mwrc
           token: ${{ secrets.MWRC_CORE_TOKEN }}
+
       - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Lua toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit lua5.1
+
+      - name: Prove the Lua toolchain is the one the game needs
+        run: luajit -v && luac5.1 -v
+
       - run: uv sync
-        working-directory: mwrc
-      - run: uv run pytest -q
-        working-directory: mwrc
+
+      - name: pytest manifests (no silent Lua skips)
+        run: |
+          set -o pipefail
+          uv run pytest -q -rs tests/test_manifests.py | tee pytest.log
+          if grep -qE 'luajit is required|luac5\.1 .* is required|luajit is not installed|luac5\.1 not on PATH' pytest.log; then
+            echo "::error::Lua toolchain missing, so Lua-backed tests were skipped - install luajit/lua5.1"
+            exit 1
+          fi
 
   plugins:
-    needs: core
     runs-on: ubuntu-latest
-    if: ${{ fromJSON(env.PLUGINS)[0] != null }}
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(env.PLUGINS) }}
+        plugin: [ChatRecorder, CustomUIThrottle, LightFinder, miniworld-mcp, mwrc-mcp]
+    defaults:
+      run:
+        working-directory: ${{ matrix.plugin }}
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/checkout@v4
         with:
-          repository: ReYueY1ng/mwrc
+          repository: ${{ env.CORE_REPO }}
           path: mwrc
           token: ${{ secrets.MWRC_CORE_TOKEN }}
+
       - uses: astral-sh/setup-uv@v5
-      - run: cd ${{ matrix.plugin }} && uv sync && uv run pytest -q
+        with:
+          python-version: "3.12"
+
+      - name: Install Lua toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit lua5.1
+
+      - name: Prove the Lua toolchain is the one the game needs
+        run: luajit -v && luac5.1 -v
+
+      - run: uv sync
+
+      # No `|| [ $? -eq 5 ]`: a listed plugin whose suite collected nothing, or
+      # errored during collection, is a broken plugin and must turn the job red.
+      - name: pytest ${{ matrix.plugin }} (no silent Lua skips)
+        run: |
+          set -o pipefail
+          uv run pytest -q -rs | tee pytest.log
+          if grep -qE 'luajit is required|luac5\.1 .* is required|luajit is not installed|luac5\.1 not on PATH' pytest.log; then
+            echo "::error::Lua toolchain missing, so Lua-backed tests were skipped - install luajit/lua5.1"
+            exit 1
+          fi
+
+  lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit lua5.1
+
+      - name: Prove the Lua toolchain is the one the game needs
+        run: luajit -v && luac5.1 -v
+
+      - name: luac5.1 -p every plugin client.lua
+        run: |
+          set -eu
+          files=$(git ls-files '*client.lua')
+          count=$(printf '%s\n' "$files" | wc -l)
+          echo "checking $count client.lua file(s) with $(luac5.1 -v 2>&1)"
+          if [ "$count" -lt 12 ]; then
+            echo "::error::expected at least 12 plugin client.lua files, found $count"
+            exit 1
+          fi
+          for f in $files; do
+            luac5.1 -p "$f"
+            echo "ok  $f"
+          done
