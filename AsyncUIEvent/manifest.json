@@ -1,6 +1,6 @@
 {
   "name": "AsyncUIEvent",
-  "type": "both",
+  "type": "client",
   "description": "",
   "version": "1.0.0",
   "author": "yuey1ng",
