@@ -56,10 +56,11 @@ async def test_non_loopback_without_a_token_is_refused(
 ) -> None:
     monkeypatch.setenv("MWRC_MCP_HOST", "192.0.2.10")
 
-    assert harness.manager.load("mwrc-mcp") is True
-    loaded = harness.manager.loaded["mwrc-mcp"]
-    assert loaded.enabled is False
-    assert loaded.subs == []
+    assert harness.manager.load("mwrc-mcp") is False
+    assert "mwrc-mcp" not in harness.manager.loaded
+    reason = harness.manager.refused["mwrc-mcp"]
+    assert "non-loopback" in reason
+    assert "MWRC_MCP_TOKEN" in reason
 
 
 async def test_non_loopback_with_a_token_starts(harness, monkeypatch: pytest.MonkeyPatch) -> None:
