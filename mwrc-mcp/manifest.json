@@ -1,0 +1,11 @@
+{
+  "name": "mwrc-mcp",
+  "type": "both",
+  "description": "MCP server plugin for MWRC",
+  "version": "1.0.0",
+  "author": "",
+  "dependencies": [],
+  "enabled": false,
+  "min_mwrc_version": "2.0.0",
+  "entry": "plugin.py"
+}

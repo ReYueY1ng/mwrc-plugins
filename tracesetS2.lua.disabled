@@ -1,0 +1,79 @@
+local tracesetS2 = {}
+
+function tracesetS2:OnEnable()
+    -- Try to find CSOWorld and hook its setS2
+    local function tryHook()
+        -- CSOWorld is likely a global or accessible via module
+        local csow = CSOClient or CSOWorld or CSOWorld
+        
+        -- Try alternative paths
+        if not csow then
+            for _, mod in pairs(package.loaded or {}) do
+                if type(mod) == "table" and type(mod.setS2) == "function" then
+                    csow = mod
+                    break
+                end
+            end
+        end
+        
+        -- Try finding via _G
+        if not csow then
+            for k, v in pairs(_G) do
+                if type(v) == "table" and type(v.setS2) == "function" then
+                    csow = v
+                    MWRCWebSocket:sendPrintWithTag("traceS2", "Found setS2 on global: " .. tostring(k))
+                    break
+                end
+            end
+        end
+        
+        if not csow then
+            return false
+        end
+        
+        self.target = csow
+        self.origSetS2 = csow.setS2
+        
+        csow.setS2 = function(this, s2, s2t)
+            local trace = debug.traceback("setS2", 2)
+            local msg
+            if s2t then
+                msg = string.format("[traceS2] setS2(s2=%s, s2t=%s)\n%s", 
+                    tostring(s2), tostring(s2t), trace)
+            else
+                -- Called as CSOWorld.setS2(?) without self
+                msg = string.format("[traceS2] setS2(arg1=%s, arg2=%s)\n%s",
+                    tostring(s2), tostring(s2t or "nil"), trace)
+            end
+            MWRCWebSocket:sendPrintWithTag("traceS2", msg, "info")
+            return self.origSetS2(this, s2, s2t)
+        end
+        
+        MWRCWebSocket:sendPrintWithTag("traceS2", "Hooked setS2 successfully!", "info")
+        return true
+    end
+    
+    -- Retry hook every 5 seconds until CSOWorld is available
+    self.retryCount = 0
+    self.checkTimer = threadpool:tick(function()
+        self.retryCount = self.retryCount + 1
+        if tryHook() then
+            threadpool:kick(self.checkTimer)
+        elseif self.retryCount > 60 then
+            threadpool:kick(self.checkTimer)
+            MWRCWebSocket:sendPrintWithTag("traceS2", "Failed to find setS2 after 60 retries", "error")
+        end
+    end, 5000)  -- 5 second interval
+end
+
+function tracesetS2:OnDisable()
+    if self.checkTimer then
+        threadpool:kick(self.checkTimer)
+    end
+    if self.target and self.origSetS2 then
+        self.target.setS2 = self.origSetS2
+        MWRCWebSocket:sendPrintWithTag("traceS2", "Unhooked setS2")
+    end
+end
+
+return tracesetS2

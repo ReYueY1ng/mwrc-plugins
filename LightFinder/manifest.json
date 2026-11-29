@@ -1,0 +1,11 @@
+{
+  "name": "LightFinder",
+  "type": "both",
+  "description": "自动探测玩家附近16x16x16范围内最高亮度的方块并标记",
+  "version": "1.0.0",
+  "author": "",
+  "dependencies": [],
+  "enabled": false,
+  "min_mwrc_version": "2.0.0",
+  "entry": "plugin.py"
+}

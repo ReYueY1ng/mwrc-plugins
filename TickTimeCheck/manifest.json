@@ -1,0 +1,10 @@
+{
+  "name": "TickTimeCheck",
+  "type": "client",
+  "description": "",
+  "version": "1.0.0",
+  "author": "yuey1ng",
+  "dependencies": [],
+  "enabled": false,
+  "min_mwrc_version": ""
+}

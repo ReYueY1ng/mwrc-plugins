@@ -1,0 +1,42 @@
+local MiniWorldOfficialMCP = {}
+
+function MiniWorldOfficialMCP:OnEnable()
+    -- Patch ToolRegistry:List() to remove empty required fields
+    -- cjson.encode({}) → {} (object), but MCP spec expects [] (array)
+    local inst = UGCGetInst("ToolRegistry")
+    if not inst then
+        MWRCWebSocket:sendPrint("McpHotfix: ToolRegistry not found")
+        return
+    end
+
+    local origList = inst.List
+    inst.List = function(self)
+        local list = origList(self)
+        -- Remove empty required fields to avoid JSON object/array mismatch
+        for _, tool in ipairs(list) do
+            if tool.inputSchema and tool.inputSchema.required then
+                if type(tool.inputSchema.required) == "table" and #tool.inputSchema.required == 0 then
+                    tool.inputSchema.required = nil
+                end
+            end
+        end
+        return list
+    end
+
+    MWRCWebSocket:sendPrintWithTag("MiniWorldOfficialMCP", "Patched ToolRegistry:List() - empty required fields will be removed")
+    
+    local MCPServer = UGCGetInst("McpServer")
+
+    self.MCPSeq = threadpool:tick(function()
+        MCPServer:Tick()
+    end)
+    MWRCWebSocket:sendPrintWithTag("MiniWorldOfficialMCP", "Start server tick")
+end
+
+function MiniWorldOfficialMCP:OnDisable()
+    threadpool:kick(self.MCPSeq)
+    MWRCWebSocket:sendPrintWithTag("MiniWorldOfficialMCP", "Stop server tick")
+    MWRCWebSocket:sendPrintWithTag("MiniWorldOfficialMCP", "Disabled (restart game to restore original)")
+end
+
+return MiniWorldOfficialMCP

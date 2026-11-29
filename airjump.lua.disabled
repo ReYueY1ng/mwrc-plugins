@@ -1,0 +1,13 @@
+local AirJump = {}
+
+function AirJump:OnEnable()
+    self.id = threadpool:tick(function()
+        CurMainPlayer:getLocoMotion():setOnGround(true)
+    end)
+end
+
+function AirJump:OnDisable()
+    threadpool:kick(self.id)
+end
+
+return AirJump

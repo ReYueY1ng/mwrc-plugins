@@ -1,0 +1,10 @@
+{
+  "name": "NoFPSLimit",
+  "type": "client",
+  "description": "Turn off Mini World's 240 FPS limit.",
+  "version": "1.0.0",
+  "author": "yuey1ng",
+  "dependencies": [],
+  "enabled": false,
+  "min_mwrc_version": ""
+}

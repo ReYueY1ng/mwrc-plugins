@@ -1,0 +1,12 @@
+local maxbright = {}
+
+function maxbright:OnEnable()
+    ClassList.SettingMgr:SetGraphicSetting('screenbright', 1000)
+    ClientCurGame:applyScreenBright()
+end
+
+function maxbright:OnDisable()
+    ClassList.SettingMgr:SetGraphicSetting('screenbright', 100)
+    ClientCurGame:applyScreenBright()
+end
+return maxbright

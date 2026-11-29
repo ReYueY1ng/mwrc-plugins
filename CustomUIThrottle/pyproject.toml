@@ -1,0 +1,34 @@
+[project]
+name = "mwrc-customuithrottle"
+version = "1.0.0"
+description = "CustomUIThrottle — dedupe and rate-limit the client's CustomUI task stream"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "mwrc-console>=2.0",
+    "loguru",
+]
+
+# Loaded from its folder by the core's plugin loader, not installed as a wheel:
+# three plugins all ship a top-level plugin.py, so a wheel each would collide.
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "ruff"]
+
+[tool.uv.sources]
+mwrc-console = { path = "../mwrc", editable = true }
+# CI / post-public alternative:
+# mwrc-console = { git = "https://github.com/ReYueY1ng/mwrc", rev = "<sha>" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
