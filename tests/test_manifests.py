@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-# Internal contract check: the core's own manifest validator, deliberately not the facade.
+# 内部集成测试：直接用核心自己的 manifest 校验器，mwrc.api 没有暴露它。
 from mwrc.manifest import load_manifest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

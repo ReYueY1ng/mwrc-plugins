@@ -13,7 +13,7 @@ from typing import Any
 import mwrc
 import pytest
 
-# Internal-integration harness: mounts the real CommandRegistry that mwrc.api.register_command uses.
+# 内部集成测试脚手架：像宿主那样构建同一个上下文（真实 CommandRegistry）。
 from mwrc.commands.base import CommandRegistry
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
