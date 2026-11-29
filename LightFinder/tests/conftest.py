@@ -12,6 +12,8 @@ from typing import Any
 
 import mwrc
 import pytest
+
+# Internal-integration harness: mounts the real CommandRegistry that mwrc.api.register_command uses.
 from mwrc.commands.base import CommandRegistry
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]

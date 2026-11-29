@@ -23,6 +23,8 @@ import sys
 from pathlib import Path
 
 import pytest
+
+# Internal contract check: the core's own manifest validator, deliberately not the facade.
 from mwrc.manifest import load_manifest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

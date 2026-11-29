@@ -6,8 +6,9 @@ MWRC 的 WebSocket 桥在游戏里执行 Lua。
 
 ## 安装
 
-插件是核心 `mwrc` 的扩展，运行时只通过 `mwrc.api` 这一个门面跟核心打交道：
-`mwrc.pluginmgr`、`mwrc.context`、`mwrc.server` 都不导入。
+插件的生产代码运行时只通过 `mwrc.api` 这一个门面跟核心打交道：
+`mwrc.pluginmgr`、`mwrc.context`、`mwrc.server` 都不导入。测试代码不受这条约束，
+可以直接 import 核心内部来驱动 `mwrc.api` 没有暴露的场景。
 
 ```bash
 cd mwrc-mcp
