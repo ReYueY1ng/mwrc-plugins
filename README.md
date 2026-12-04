@@ -239,6 +239,8 @@ MWRC_PLUGIN_DIR=$(pwd) uv run --project ./mwrc mwrc
 
 核心读的是源码目录本身。你改一行 Lua 或一行 Python，热重载会接手。客户端那一半在游戏连上之后通过 `LoadPlugin` 消息下发进游戏。
 
+这条命令不会替你装各个插件自己的依赖。某个插件在清单里是 `enabled`、而它的 Python 包没装进当前这个环境时，核心会把它记成 refused，`--check` 于是退出 1。见下面常见问题里那一行。
+
 ### 二、安装成包，再指向安装路径
 
 想固定某个插件的依赖环境时用这个。只有带 `pyproject.toml` 的插件能这么装，纯 Lua 插件没有 Python 依赖，装了也没意义。
@@ -341,6 +343,7 @@ with suppress_hot_reload():
 
 | 现象 | 多半是 | 怎么办 |
 | --- | --- | --- |
+| `mwrc --check` 退出码 1，日志末尾是 `config check failed: refused plugins [...]` | 被列出的插件在清单里是 `enabled`，但它要的 Python 包没装进当前这个环境 | 进那个插件的目录 `uv sync`，或者先停掉它：`/pm disable <名字>`，或者把清单里的 `enabled` 改成 `false` |
 | `uv sync` 报 `Distribution not found` | 相对路径深度写错了，或者核心不在 `mwrc/` | 核对插件目录里是 `../mwrc`，根目录里是 `./mwrc` |
 | 测试成片变红，报某个核心函数不存在 | `mwrc/` 这份 clone 停在旧提交 | `git -C mwrc pull`，然后重跑 |
 | 启动日志说 `plugin directory ... did not exist` | `plugin_dir` 指错了地方 | 用绝对路径，或者在插件根目录下 `MWRC_PLUGIN_DIR=$(pwd)` |
