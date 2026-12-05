@@ -30,15 +30,14 @@ function ChatRecorder:OnEnable()
                 end
             end
             -- Send to MWRC server
-            if MWRCWebSocket then
-                MWRCWebSocket:send(cjson.encode({
-                    type = "send_friend_msg",
+            if MWRCClient then
+                MWRCClient:sendRemoteEvent("send_friend_msg", {
                     src_uin = src_uin,
                     des_uin = des_uin,
                     message = text,
                     showType = showType,
                     friend_name = friend_name,
-                }))
+                })
             end
             -- Call original function
             return self._original_req_send(src_uin, des_uin, text, showType, extend)
@@ -48,16 +47,15 @@ function ChatRecorder:OnEnable()
     -- Hook MiniBase_LeaveGame for room exit events
     if SandboxLua and SandboxLua.eventDispatcher then
         self._exit_room_handle = SandboxLua.eventDispatcher:SubscribeEvent(nil, "MiniBase_PreLeaveGame", nil, function()
-            if MWRCWebSocket then
+            if MWRCClient then
                 local room_id = 0
                 if CurWorld and CurWorld.getOWID then
                     room_id = CurWorld:getOWID() or 0
                 end
-                MWRCWebSocket:send(cjson.encode({
-                    type = "room_event",
+                MWRCClient:sendRemoteEvent("room_event", {
                     action = "exit_room",
                     room_id = room_id
-                }))
+                })
             end
         end)
     end
@@ -66,28 +64,26 @@ function ChatRecorder:OnEnable()
     if self._original_add_friend then
         genv.AddOrUpdateMyFriend = function(fridData)
             local result = self._original_add_friend(fridData)
-            if MWRCWebSocket and fridData then
+            if MWRCClient and fridData then
                 local uin = fridData.uin or 0
                 local is_online = fridData.is_online or false
                 local prev = self._friend_online_status[uin]
 
                 if prev ~= nil and prev ~= is_online then
-                    MWRCWebSocket:send(cjson.encode({
-                        type = "friend_status",
+                    MWRCClient:sendRemoteEvent("friend_status", {
                         uin = uin,
                         playername = fridData.name or "",
                         is_online = is_online,
-                    }))
+                    })
                 end
                 self._friend_online_status[uin] = is_online
 
-                MWRCWebSocket:send(cjson.encode({
-                    type = "friend_event",
+                MWRCClient:sendRemoteEvent("friend_event", {
                     action = "add_or_update",
                     uin = uin,
                     playername = fridData.name or "",
                     is_online = is_online,
-                }))
+                })
             end
             return result
         end
@@ -97,12 +93,11 @@ function ChatRecorder:OnEnable()
     if self._original_remove_friend then
         genv.RemoveMyFriend = function(uin)
             local un = tonumber(uin) or 0
-            if MWRCWebSocket and un > 0 then
-                MWRCWebSocket:send(cjson.encode({
-                    type = "friend_event",
+            if MWRCClient and un > 0 then
+                MWRCClient:sendRemoteEvent("friend_event", {
                     action = "remove",
                     uin = uin,
-                }))
+                })
                 self._friend_online_status[uin] = nil
             end
             return self._original_remove_friend(uin)
@@ -121,19 +116,18 @@ function ChatRecorder:OnEnable()
                 local current_room_id = CurWorld:getOWID() or 0
                 if current_room_id ~= self.last_room_id and current_room_id > 0 then
                     -- Room changed, send enter event
-                    if MWRCWebSocket then
+                    if MWRCClient then
                         local room_name = ""
                         if genv.RoomInteractiveData then
                             room_name = genv.RoomInteractiveData.curRoomName
                                 or genv.RoomInteractiveData.curInRoomName
                                 or ""
                         end
-                        MWRCWebSocket:send(cjson.encode({
-                            type = "room_event",
+                        MWRCClient:sendRemoteEvent("room_event", {
                             action = "enter_room",
                             room_id = current_room_id,
                             room_name = room_name,
-                        }))
+                        })
                     end
                     self.last_room_id = current_room_id
                 end
@@ -146,7 +140,7 @@ function ChatRecorder:OnEnable()
     -- Hook incoming team chat messages
     if SandboxLua and SandboxLua.eventDispatcher then
         self._team_msg_handle = SandboxLua.eventDispatcher:SubscribeEvent(nil, "ON_TEAM_MSG_RECIVE", nil, function(context)
-            if not MWRCWebSocket then return end
+            if not MWRCClient then return end
             local ok, paramData = pcall(function() return context:GetParamData() end)
             if not ok or not paramData then return end
             local strdata = paramData.data
@@ -161,22 +155,21 @@ function ChatRecorder:OnEnable()
                     team_id = teamup_service:GetTeamID() or 0
                 end
             end
-            MWRCWebSocket:send(cjson.encode({
-                type = "chat",
+            MWRCClient:sendRemoteEvent("chat", {
                 uin = msg.uin or 0,
                 playername = msg.nickName or tostring(msg.uin or 0),
                 message = msg.text or "",
                 msgtype = 3,
                 team_id = team_id,
                 time = msg.time or 0,
-            }))
+            })
         end)
     end
 
     -- Hook incoming group chat messages
     if SandboxLua and SandboxLua.eventDispatcher then
         self._group_msg_handle = SandboxLua.eventDispatcher:SubscribeEvent(nil, "ON_GROUPCHAT_MSG_RECIVE", nil, function(context)
-            if not MWRCWebSocket then return end
+            if not MWRCClient then return end
             local ok, paramData = pcall(function() return context:GetParamData() end)
             if not ok or not paramData then return end
             local uin = paramData.uin or 0
@@ -222,15 +215,14 @@ function ChatRecorder:OnEnable()
                     or ""
             end
 
-            MWRCWebSocket:send(cjson.encode({
-                type = "group_chat",
+            MWRCClient:sendRemoteEvent("group_chat", {
                 uin = uin,
                 playername = playername,
                 message = message,
                 room_id = room_id,
                 room_name = room_name,
                 time = time_val,
-            }))
+            })
         end)
     end
 
@@ -241,20 +233,19 @@ function ChatRecorder:OnEnable()
         if not teamup_chat_dm or self._original_req_team_chat then return end
         self._original_req_team_chat = teamup_chat_dm.reqTeamChat
         teamup_chat_dm.reqTeamChat = function(dm_self, data, call_back)
-            if MWRCWebSocket and data and data.message and data.message ~= "" then
+            if MWRCClient and data and data.message and data.message ~= "" then
                 local team_id = 0
                 local teamup_service = GetInst("TeamupService")
                 if teamup_service and teamup_service.GetTeamID then
                     team_id = teamup_service:GetTeamID() or 0
                 end
-                MWRCWebSocket:send(cjson.encode({
-                    type = "chat",
+                MWRCClient:sendRemoteEvent("chat", {
                     uin = AccountManager and AccountManager:getUin() or 0,
                     playername = "",
                     message = data.message,
                     msgtype = 3,
                     team_id = team_id,
-                }))
+                })
             end
             return self._original_req_team_chat(dm_self, data, call_back)
         end
@@ -268,7 +259,7 @@ function ChatRecorder:OnEnable()
     self._original_req_group_chat = genv.ReqSendGroupChatMessage
     if genv.ReqSendGroupChatMessage then
         genv.ReqSendGroupChatMessage = function(groupid, text, shareData, extendType, callback, extend)
-            if MWRCWebSocket and text and text ~= "" then
+            if MWRCClient and text and text ~= "" then
                 local uin = AccountManager and AccountManager:getUin() or 0
                 local playername = ""
                 if genv.friendservice and genv.friendservice.groupmembers
@@ -288,14 +279,13 @@ function ChatRecorder:OnEnable()
                         or genv.RoomInteractiveData.curInRoomName
                         or ""
                 end
-                MWRCWebSocket:send(cjson.encode({
-                    type = "group_chat",
+                MWRCClient:sendRemoteEvent("group_chat", {
                     uin = uin,
                     playername = playername,
                     message = text,
                     room_id = room_id,
                     room_name = room_name,
-                }))
+                })
             end
             return self._original_req_group_chat(groupid, text, shareData, extendType, callback, extend)
         end
@@ -305,7 +295,7 @@ function ChatRecorder:OnEnable()
     self._original_on_player_enter = genv.OnPlayerEnter
     if genv.OnPlayerEnter then
         genv.OnPlayerEnter = function(uin, nickname, fromSrc)
-            if MWRCWebSocket then
+            if MWRCClient then
                 local room_id = 0
                 if CurWorld and CurWorld.getOWID then
                     room_id = CurWorld:getOWID() or 0
@@ -316,13 +306,12 @@ function ChatRecorder:OnEnable()
                         or genv.RoomInteractiveData.curInRoomName
                         or ""
                 end
-                MWRCWebSocket:send(cjson.encode({
-                    type = "room_member_join",
+                MWRCClient:sendRemoteEvent("room_member_join", {
                     room_id = room_id,
                     room_name = room_name,
                     uin = tonumber(uin) or 0,
                     playername = tostring(nickname or uin),
-                }))
+                })
             end
             if self._original_on_player_enter then
                 return self._original_on_player_enter(uin, nickname, fromSrc)
@@ -333,16 +322,15 @@ function ChatRecorder:OnEnable()
     self._original_on_player_leave = genv.OnPlayerLeave
     if genv.OnPlayerLeave then
         genv.OnPlayerLeave = function(uin)
-            if MWRCWebSocket then
+            if MWRCClient then
                 local room_id = 0
                 if CurWorld and CurWorld.getOWID then
                     room_id = CurWorld:getOWID() or 0
                 end
-                MWRCWebSocket:send(cjson.encode({
-                    type = "room_member_leave",
+                MWRCClient:sendRemoteEvent("room_member_leave", {
                     room_id = room_id,
                     uin = tonumber(uin) or 0,
-                }))
+                })
             end
             if self._original_on_player_leave then
                 return self._original_on_player_leave(uin)
@@ -365,21 +353,19 @@ function ChatRecorder:OnEnable()
         end
 
         if current_team_id ~= self.last_team_id then
-            if MWRCWebSocket then
+            if MWRCClient then
                 if current_team_id > 0 and self.last_team_id == 0 then
                     -- Joined a team
-                    MWRCWebSocket:send(cjson.encode({
-                        type = "team_event",
+                    MWRCClient:sendRemoteEvent("team_event", {
                         action = "join_team",
                         team_id = current_team_id
-                    }))
+                    })
                 elseif current_team_id == 0 and self.last_team_id > 0 then
                     -- Left a team
-                    MWRCWebSocket:send(cjson.encode({
-                        type = "team_event",
+                    MWRCClient:sendRemoteEvent("team_event", {
                         action = "leave_team",
                         team_id = self.last_team_id
-                    }))
+                    })
                 end
             end
             self.last_team_id = current_team_id
@@ -409,11 +395,10 @@ function ChatRecorder:OnEnable()
         local cur = tonumber(AccountManager:getUin()) or 0
         if cur ~= 0 and cur ~= 1 and cur ~= self.last_uin then
             self.last_uin = cur
-            if MWRCWebSocket then
-                MWRCWebSocket:send(cjson.encode({
-                    type = "account_switch",
+            if MWRCClient then
+                MWRCClient:sendRemoteEvent("account_switch", {
                     uin = cur,
-                }))
+                })
             end
         end
 
@@ -434,7 +419,7 @@ end
 
 function ChatRecorder:send_friend_list()
     if not genv.friendservice or not genv.friendservice.myfriends then return end
-    if not MWRCWebSocket then return end
+    if not MWRCClient then return end
 
     local list = {}
     for _, fridData in ipairs(genv.friendservice.myfriends) do
@@ -464,15 +449,14 @@ function ChatRecorder:send_friend_list()
         table.insert(list, entry)
     end
 
-    MWRCWebSocket:send(cjson.encode({
-        type = "friend_list",
+    MWRCClient:sendRemoteEvent("friend_list", {
         friends = list,
-    }))
+    })
 end
 
 function ChatRecorder:send_history_messages()
     if not genv.friendservice or not genv.friendservice.chatMessages then return end
-    if not MWRCWebSocket then return end
+    if not MWRCClient then return end
 
     local messages = {}
     for friend_uin, msglist in pairs(genv.friendservice.chatMessages) do
@@ -500,10 +484,9 @@ function ChatRecorder:send_history_messages()
     end
 
     if #messages > 0 then
-        MWRCWebSocket:send(cjson.encode({
-            type = "friend_history",
+        MWRCClient:sendRemoteEvent("friend_history", {
             messages = messages,
-        }))
+        })
     end
 end
 
