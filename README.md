@@ -8,7 +8,37 @@
 
 仓库里同时有服务端插件（Python）和客户端插件（Lua）。一个插件可以只带一半，也可以两半都有：`type` 是 `server`、`client` 或 `both`。
 
-## 前置：先把核心 checkout 到 `mwrc/`
+## 使用插件：核心在它自己的安装位置
+
+普通使用不需要把核心 clone 进这个仓库。核心用 pip / uv / pipx 装好后，让 `MWRC_PLUGIN_DIR` 指向这个 checkout，启动 `mwrc` 即可：
+
+```bash
+MWRC_PLUGIN_DIR=/path/to/mwrc-plugins mwrc
+```
+
+`mwrc` 指核心实际的可执行文件；核心装在 venv 里时就是 `/path/to/mwrc/.venv/bin/mwrc`。
+
+插件带 Python 依赖时，装进**运行 mwrc 的那个环境**。插件目录有 `pyproject.toml` 就把目录本身装进去，只有 `requirements.txt` 时才用 `-r`；两者都有时以 `pyproject.toml` 为准：
+
+```bash
+# 核心跑在 uv 管理的 .venv 里
+uv pip install --python /path/to/mwrc/.venv -e /path/to/mwrc-plugins/ChatRecorder
+uv pip install --python /path/to/mwrc/.venv -r /path/to/mwrc-plugins/SomePlugin/requirements.txt
+
+# 核心跑在普通 venv 里
+/path/to/mwrc/.venv/bin/pip install -e /path/to/mwrc-plugins/ChatRecorder
+/path/to/mwrc/.venv/bin/pip install -r /path/to/mwrc-plugins/SomePlugin/requirements.txt
+
+# 核心由 pipx 安装
+pipx runpip mwrc-console install -e /path/to/mwrc-plugins/ChatRecorder
+pipx inject mwrc-console -r /path/to/mwrc-plugins/SomePlugin/requirements.txt
+```
+
+不要在插件目录里 `uv sync` 然后指望运行中的 mwrc 用它：那会建出插件自己的 `.venv`，而 mwrc 只认启动它的解释器。所有启用的服务端插件共享这一个环境，两个插件要求同一个包的不同大版本时会冲突，需要自己取舍。
+
+## 开发本仓库：把核心 checkout 到 `mwrc/`
+
+下面这一节是**改这个仓库、跑插件测试**时的布局。只使用插件的话按上一节做，核心不需要出现在这里。
 
 本项目假定核心就放在**插件仓库根目录下的 `mwrc/`**：
 
@@ -180,13 +210,14 @@ async def send_result(self, value):
 
 ## 核心怎么找到插件
 
-核心扫描一个目录，目录下每个带 `manifest.json` 的子目录算一个插件。目录位置由核心的 `plugin_dir` 决定，默认是核心根目录下的 `plugins/`。想让它指向本仓库，在插件仓库根目录下这样启动：
+核心扫描一个目录，目录下每个带 `manifest.json` 的子目录算一个插件。目录位置由核心的 `plugin_dir` 决定，默认是核心运行根目录下的 `plugins/`（仓库模式是核心根，pip 安装后是平台数据目录）。想让它指向本仓库，在插件仓库根目录下这样启动：
 
 ```bash
-MWRC_PLUGIN_DIR=$(pwd) uv run --project ./mwrc mwrc
+MWRC_PLUGIN_DIR=$(pwd) uv run mwrc
 ```
 
-也可以在核心的 `config.json` 里写 `"plugin_dir"`。优先级是命令行参数高于环境变量，环境变量高于配置文件。相对路径按核心根目录解析，所以写绝对路径最不容易出错。
+这里的 `uv sync`、`uv pip install -e ./ChatRecorder` 和 `uv run mwrc` 都作用于本仓库根目录的 `.venv`，是同一个环境。不要再加 `--project ./mwrc`：那会切到核心自己的 `.venv`，插件依赖就装不进去。
+核心 2.0 的 `config.json` 是严格 schema，不再接受 `plugin_dir` 键；插件目录用 `MWRC_PLUGIN_DIR` 指定。相对路径按核心的运行根目录解析，写绝对路径最不容易出错。
 
 目录不存在时核心会创建它，打一条警告，然后一个插件也不加载。看到 `plugin directory ... did not exist` 就是路径没指对。
 
@@ -204,7 +235,7 @@ flat plugin file Foo.py is shadowed by the folder plugin 'Foo'
 
 ### 启用状态从哪来
 
-`manifest.json` 里的 `enabled` 只是初始值。真正的状态存在核心根目录下的 `pluginstate.json`：
+`manifest.json` 里的 `enabled` 只是初始值。真正的状态存在核心的运行根目录下的 `pluginstate.json`（仓库模式是核心根，pip 安装后是平台数据目录）：
 
 ```json
 {
@@ -225,33 +256,33 @@ flat plugin file Foo.py is shadowed by the folder plugin 'Foo'
 
 `/pm` 用的是清单里的 `name`，不是文件夹名。两者不一致时以清单为准。
 
-## 两种安装方式
+## 开发时怎么把插件跑起来
 
-### 一、把 `plugin_dir` 直接指向本 checkout
-
-最直接，改了立刻生效，改插件的时候都用这个。
+### 一、把 `plugin_dir` 指向本 checkout
 
 ```bash
 cd mwrc-plugins
 uv sync
-MWRC_PLUGIN_DIR=$(pwd) uv run --project ./mwrc mwrc
+MWRC_PLUGIN_DIR=$(pwd) uv run mwrc
 ```
 
-核心读的是源码目录本身。你改一行 Lua 或一行 Python，热重载会接手。客户端那一半在游戏连上之后通过 `LoadPlugin` 消息下发进游戏。
+`uv sync` 把核心以 editable 方式装进本仓库根目录的 `.venv`，`uv run mwrc` 用的也是这个环境。核心读的是源码目录本身，你改一行 Lua 或一行 Python，热重载会接手。客户端那一半在游戏连上之后通过 `LoadPlugin` 消息下发进游戏。
 
-这条命令不会替你装各个插件自己的依赖。某个插件在清单里是 `enabled`、而它的 Python 包没装进当前这个环境时，核心会把它记成 refused，`--check` 于是退出 1。见下面常见问题里那一行。
+`mwrc/` 没有 `manifest.json`，扫描时会当作普通目录跳过；但这是开发布局，不要把用户环境也布成这样。
 
-### 二、安装成包，再指向安装路径
+这条命令不会替你装各个插件自己的依赖。某个插件在清单里是 `enabled`、而它的 Python 包没装进当前环境时，核心会把它记成 refused，`--check` 退出 1。
 
-想固定某个插件的依赖环境时用这个。只有带 `pyproject.toml` 的插件能这么装，纯 Lua 插件没有 Python 依赖，装了也没意义。
+### 二、把插件的依赖装进同一个环境
 
 ```bash
 uv pip install -e ./ChatRecorder
 ```
 
-装完之后让核心指向那个插件的目录，而不是整个仓库。
+这会把 `ChatRecorder` 的 `pyproject.toml` 依赖和它自己一起装进本仓库根目录的 `.venv`；启动命令仍然是 `MWRC_PLUGIN_DIR=$(pwd) uv run mwrc`。插件代码还是从 `plugin_dir` 加载，安装只是为了让 `import` 找得到依赖。
 
-一个插件一个虚拟环境是常态。`ChatRecorder` 要 `flet`，`miniworld-mcp` 要 `lupa`，`mwrc-mcp` 要 `fastmcp`，它们互不需要对方的依赖。别指望在根环境里一次装全，也别把某一个插件的依赖当成核心的依赖。
+只有带 `pyproject.toml` 的插件能这么装；只有 `requirements.txt` 的插件用 `uv pip install -r ./SomePlugin/requirements.txt`。纯 Lua 插件没有 Python 依赖，不用装。
+
+每个插件目录里单独 `uv sync` 建出的是它自己的测试环境，不是运行时环境。运行时所有启用的服务端插件共享本仓库根目录的 `.venv`：`ChatRecorder` 要 `flet`、`miniworld-mcp` 要 `lupa`，要同时启用就把它们都装进这个环境。真需要互斥版本时，分成不同的 mwrc 实例和插件目录，而不是指望一个插件一个 venv。
 
 ## 插件一览
 
@@ -343,7 +374,7 @@ with suppress_hot_reload():
 
 | 现象 | 多半是 | 怎么办 |
 | --- | --- | --- |
-| `mwrc --check` 退出码 1，日志末尾是 `config check failed: refused plugins [...]` | 被列出的插件在清单里是 `enabled`，但它要的 Python 包没装进当前这个环境 | 进那个插件的目录 `uv sync`，或者先停掉它：`/pm disable <名字>`，或者把清单里的 `enabled` 改成 `false` |
+| `mwrc --check` 退出码 1，日志末尾是 `config check failed: refused plugins [...]` | 被列出的插件在清单里是 `enabled`，但它要的 Python 包没装进当前这个环境 | 把包装进运行 mwrc 的环境（见「使用插件」一节），或者先停掉它：`/pm disable <名字>`，或者把清单里的 `enabled` 改成 `false` |
 | `uv sync` 报 `Distribution not found` | 相对路径深度写错了，或者核心不在 `mwrc/` | 核对插件目录里是 `../mwrc`，根目录里是 `./mwrc` |
 | 测试成片变红，报某个核心函数不存在 | `mwrc/` 这份 clone 停在旧提交 | `git -C mwrc pull`，然后重跑 |
 | 启动日志说 `plugin directory ... did not exist` | `plugin_dir` 指错了地方 | 用绝对路径，或者在插件根目录下 `MWRC_PLUGIN_DIR=$(pwd)` |
@@ -387,6 +418,8 @@ uv run pytest -q
 ```
 
 `uv sync` 会顺带把 `../mwrc` 以可编辑方式装进来，所以你在核心里的改动立刻对插件生效。反过来也一样：核心换到不兼容的版本，这里会先红。
+
+这个 `.venv` 只用于这个插件的测试；运行中的 mwrc 不会读取它，插件依赖仍要装进 mwrc 的环境。
 
 有的插件暂时没有测试。`uv run pytest -q` 在收集为空时退出码是 5，这不是失败，是"没有测试可跑"。写新插件时别为了凑数加一个永远通过的测试，那比没有测试更难排查。
 CI 的矩阵只列有测试的插件，所以在 CI 里退出码 5、或者收集阶段直接报错，都按失败处理。
