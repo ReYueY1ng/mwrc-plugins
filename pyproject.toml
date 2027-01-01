@@ -11,9 +11,7 @@ dependencies = ["mwrc-console"]
 dev = ["pytest", "pytest-asyncio", "ruff"]
 
 [tool.uv.sources]
-mwrc-console = { path = "./mwrc", editable = true }
-# CI / post-public alternative:
-# mwrc-console = { git = "https://github.com/ReYueY1ng/mwrc", rev = "<sha>" }
+mwrc-console = { git = "https://github.com/ReYueY1ng/mwrc", rev = "06fcf57a06b46b0d1696380d5cef6ae441baf223" }
 
 [tool.ruff]
 line-length = 100
