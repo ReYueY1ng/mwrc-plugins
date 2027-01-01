@@ -1,0 +1,6 @@
+[submodule "ChatRecorder"]
+	path = ChatRecorder
+	url = https://github.com/ReYueY1ng/ChatRecorder.git
+[submodule "miniworld-mcp"]
+	path = miniworld-mcp
+	url = https://github.com/ReYueY1ng/miniworld-mcp.git
